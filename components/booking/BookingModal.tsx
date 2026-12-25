@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Calendar, CheckCircle2, Clock, X } from 'lucide-react';
 import type { ListingRow, VisitBookingRow } from '@/lib/db/database.types';
 import type { SlotWithOccupancy } from '@/lib/domain/bookings';
@@ -132,7 +131,7 @@ export function BookingModal({
               id="booking-modal-title"
               className="text-lg font-bold text-stone-900"
             >
-              {confirmed ? 'Site Visit Confirmed' : `Schedule Visit — ${listing.title}`}
+              {confirmed ? 'Booking Confirmed!' : `Schedule Visit — ${listing.title}`}
             </h2>
             <p className="mt-0.5 text-xs text-stone-600">
               {listing.bhk} BHK • {listing.locality} •{' '}
@@ -155,7 +154,7 @@ export function BookingModal({
               <div className="flex items-center gap-2 text-forest-800">
                 <CheckCircle2 className="h-5 w-5" />
                 <span className="text-sm font-semibold">
-                  Demo appointment saved
+                  Your site visit booking is confirmed
                 </span>
               </div>
               <dl className="mt-3 space-y-1.5 text-xs text-stone-700">
@@ -186,21 +185,13 @@ export function BookingModal({
               </dl>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Link
-                href="/broker"
-                className="flex-1 rounded-lg bg-forest-700 px-4 py-2.5 text-center text-xs font-semibold text-white hover:bg-forest-800"
-              >
-                Open Broker Dashboard
-              </Link>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg border border-stone-200 px-4 py-2.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
-              >
-                Done
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full rounded-lg bg-forest-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-forest-800"
+            >
+              Done
+            </button>
           </div>
         ) : (
           <div className="mt-5 space-y-4">

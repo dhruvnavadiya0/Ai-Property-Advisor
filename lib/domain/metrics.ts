@@ -1,6 +1,6 @@
 import type { ListingRow } from '@/lib/db/database.types';
 import { getBookingsForSession, type BookingWithDetails } from './bookings';
-import { getInventoryOverview } from './search';
+import { getInventoryOverview, type RegionStat } from './search';
 
 export interface BrokerMetrics {
   total: number;
@@ -16,6 +16,7 @@ export interface BrokerDashboardPayload {
   inventory: ListingRow[];
   inventoryTotal: number;
   inventoryAvailable: number;
+  regionStats: RegionStat[];
 }
 
 export async function getBrokerDashboardData(
@@ -58,5 +59,6 @@ export async function getBrokerDashboardData(
     inventory: overview.items,
     inventoryTotal: overview.totalCount,
     inventoryAvailable: overview.availableCount,
+    regionStats: overview.regionStats,
   };
 }

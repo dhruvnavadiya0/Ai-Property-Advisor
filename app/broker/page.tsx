@@ -25,6 +25,7 @@ export default async function BrokerPage() {
           inventory: overview.items,
           inventoryTotal: overview.totalCount,
           inventoryAvailable: overview.availableCount,
+          regionStats: overview.regionStats,
         };
       })();
 

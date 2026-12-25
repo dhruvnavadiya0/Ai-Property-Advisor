@@ -200,36 +200,96 @@ export async function getListingById(id: string): Promise<ListingRow | null> {
   return (data as ListingRow | null) ?? null;
 }
 
+export interface RegionStat {
+  area: string;
+  total: number;
+  available: number;
+  avgPricePaise: number;
+}
+
 export interface InventoryOverview {
   items: ListingRow[];
   totalCount: number;
   availableCount: number;
+  regionStats: RegionStat[];
 }
 
 export async function getInventoryOverview(limit = 50): Promise<InventoryOverview> {
   const db = getSupabaseServerClient();
 
-  const [sampleRes, totalRes, availRes] = await Promise.all([
+  const [sampleRes, statsPage1] = await Promise.all([
     db
       .from('listings')
       .select('*')
       .order('area', { ascending: true })
       .order('price_paise', { ascending: true })
       .limit(limit),
-    db.from('listings').select('*', { count: 'exact', head: true }),
     db
       .from('listings')
-      .select('*', { count: 'exact', head: true })
-      .eq('available', true),
+      .select('area, available, price_paise', { count: 'exact' })
+      .order('id', { ascending: true })
+      .range(0, 999),
   ]);
 
   if (sampleRes.error) {
     throw new Error(`Failed to load inventory: ${sampleRes.error.message}`);
   }
+  if (statsPage1.error) {
+    throw new Error(`Failed to load inventory stats: ${statsPage1.error.message}`);
+  }
+
+  let statRows = (statsPage1.data ?? []) as Array<{
+    area: string;
+    available: boolean;
+    price_paise: number;
+  }>;
+  const totalCount = statsPage1.count ?? statRows.length;
+
+  if (totalCount > 1000 && statRows.length === 1000) {
+    const statsPage2 = await db
+      .from('listings')
+      .select('area, available, price_paise')
+      .order('id', { ascending: true })
+      .range(1000, 1999);
+    if (!statsPage2.error && statsPage2.data) {
+      statRows = statRows.concat(
+        statsPage2.data as Array<{
+          area: string;
+          available: boolean;
+          price_paise: number;
+        }>
+      );
+    }
+  }
+
+  const byArea = new Map<
+    string,
+    { total: number; available: number; sumPrice: number }
+  >();
+  let availableCount = 0;
+
+  for (const r of statRows) {
+    if (r.available) availableCount += 1;
+    const entry = byArea.get(r.area) ?? { total: 0, available: 0, sumPrice: 0 };
+    entry.total += 1;
+    if (r.available) entry.available += 1;
+    entry.sumPrice += r.price_paise;
+    byArea.set(r.area, entry);
+  }
+
+  const regionStats: RegionStat[] = Array.from(byArea.entries())
+    .map(([area, v]) => ({
+      area,
+      total: v.total,
+      available: v.available,
+      avgPricePaise: v.total > 0 ? Math.round(v.sumPrice / v.total) : 0,
+    }))
+    .sort((a, b) => b.total - a.total);
 
   return {
     items: (sampleRes.data ?? []) as ListingRow[],
-    totalCount: totalRes.count ?? 0,
-    availableCount: availRes.count ?? 0,
+    totalCount,
+    availableCount,
+    regionStats,
   };
 }

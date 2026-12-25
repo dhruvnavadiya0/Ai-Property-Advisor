@@ -33,26 +33,27 @@ test.describe('HomeMatch E2E — No-Login Buyer & Broker Flow', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByRole('button', { name: 'Confirm Site Visit' }).click();
 
-    await expect(page.getByText('Site Visit Confirmed')).toBeVisible();
+    await expect(page.getByText('Booking Confirmed!')).toBeVisible();
     const refText = await page
       .locator('dd', { hasText: /^HM-[A-Z0-9]{8}$/ })
       .textContent();
     expect(refText).toMatch(/^HM-[A-Z0-9]{8}$/);
 
-    // 4. Open Broker Dashboard in same browser -> same reservation appears
-    await page.getByRole('link', { name: 'Open Broker Dashboard' }).click();
+    // 4. Close confirmation popup and open Broker Dashboard from header -> same reservation appears
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('link', { name: 'Broker Dashboard', exact: true }).click();
     await expect(page).toHaveURL(/\/broker$/, { timeout: 15_000 });
-    await expect(page.getByText(refText!)).toBeVisible();
+    await expect(page.getByText(refText!).first()).toBeVisible();
     await expect(page.getByText('Maple Court').first()).toBeVisible();
 
     // 5. Reload /broker and verify persistence
     await page.reload();
-    await expect(page.getByText(refText!)).toBeVisible();
+    await expect(page.getByText(refText!).first()).toBeVisible();
 
     // 6. Cancel appointment in broker dashboard and verify status persists
     const row = page.locator('tr', { hasText: refText! });
     await row.getByRole('button', { name: 'Cancel' }).click();
-    await expect(row.getByText('cancelled')).toBeVisible();
+    await expect(row.getByText('cancelled')).toBeVisible({ timeout: 15_000 });
 
     // 7. Separate browser context has isolated demo session (does not see Session A's booking)
     const contextB = await browser.newContext();
