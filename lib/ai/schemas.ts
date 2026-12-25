@@ -28,6 +28,7 @@ export const AiUpdatesSchema = z.object({
   requiredAmenities: z.array(z.string()).max(9).optional(),
   preferredAmenities: z.array(z.string()).max(9).optional(),
   nearStation: z.boolean().nullable().optional(),
+  maxStationDistanceM: z.number().int().min(100).max(10_000).nullable().optional(),
 });
 
 export const AiExtractionSchema = z.object({
@@ -86,6 +87,9 @@ export function buildDeterministicAssistantReply(params: {
   }
   if (preferences.requiredAmenities && preferences.requiredAmenities.length > 0) {
     parts.push(`with ${preferences.requiredAmenities.join(', ')}`);
+  }
+  if (preferences.maxStationDistanceM != null) {
+    parts.push(`within ${preferences.maxStationDistanceM}m of a station`);
   }
   if (preferences.nearStation) {
     parts.push('prioritizing proximity to station');

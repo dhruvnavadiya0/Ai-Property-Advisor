@@ -1,14 +1,16 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { AlertCircle, MessagesSquare, ArrowUp, ArrowUpRight, User } from 'lucide-react';
+import { AlertCircle, ArrowUp, ArrowUpRight, MessageSquarePlus, MessagesSquare, User } from 'lucide-react';
 import type { MessageRow } from '@/lib/db/database.types';
 
 interface ChatPanelProps {
   messages: MessageRow[];
   isSending: boolean;
+  hasActiveFilters: boolean;
   aiUnavailableMessage: string | null;
   onSendMessage: (text: string) => Promise<void>;
+  onNewConversation: () => Promise<void>;
 }
 
 const EXAMPLE_QUERIES = [
@@ -20,8 +22,10 @@ const EXAMPLE_QUERIES = [
 export function ChatPanel({
   messages,
   isSending,
+  hasActiveFilters,
   aiUnavailableMessage,
   onSendMessage,
+  onNewConversation,
 }: ChatPanelProps) {
   const [input, setInput] = useState('');
 
@@ -38,9 +42,23 @@ export function ChatPanel({
       aria-label="AI Property Assistant"
       className="advisor"
     >
-      <div className="advisor-head">
-        <MessagesSquare size={23} />
-        <h2>AI Property Advisor</h2>
+      <div className="advisor-head justify-between">
+        <div className="flex items-center gap-2.5">
+          <MessagesSquare size={23} />
+          <h2>AI Property Advisor</h2>
+        </div>
+        {(messages.length > 0 || hasActiveFilters) && (
+          <button
+            type="button"
+            disabled={isSending}
+            onClick={onNewConversation}
+            title="Start a new conversation and clear filters"
+            className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition hover:bg-stone-50 disabled:opacity-50"
+          >
+            <MessageSquarePlus className="h-3.5 w-3.5 text-forest-700" />
+            <span>New</span>
+          </button>
+        )}
       </div>
 
       {aiUnavailableMessage && (

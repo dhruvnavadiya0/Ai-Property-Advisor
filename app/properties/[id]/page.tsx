@@ -141,7 +141,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
             <div className="location-block">
               <div><b>{location}</b>
                 <p>{distance === null ? 'Station distance is not listed.' :
-                  `Station distance of ${distance.toLocaleString('en-IN')} m. Roughly ${Math.ceil(distance / 80)} minutes on foot at 80 m/min, assuming a walkable route.`}</p>
+                  `Seeded station distance: ${distance.toLocaleString('en-IN')} m (exact walking routes are unavailable).`}</p>
               </div>
               <a href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(location + ', Maharashtra, India')} target="_blank" rel="noopener noreferrer">View locality <ArrowUpRight size={16}/></a>
             </div>

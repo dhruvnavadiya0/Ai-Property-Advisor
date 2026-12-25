@@ -37,6 +37,7 @@ export const EXTRACTION_JSON_SCHEMA = {
           items: { type: 'string' },
         },
         nearStation: { type: ['boolean', 'null'] },
+        maxStationDistanceM: { type: ['integer', 'null'] },
       },
     },
     clearFields: {
@@ -66,8 +67,8 @@ export function buildExtractionSystemPrompt(): string {
     '',
     'Intent rules:',
     '- Use "search" for new searches or "refine" when updating existing currentPreferences. ALWAYS extract every mentioned area, bhk, budgetMinInr, budgetMaxInr, propertyType, requiredAmenities, nearStation.',
-    '- Only include fields explicitly mentioned in the user message inside `updates`. Omit unchanged fields.',
-    '- If user says "near station" or "close to station", set `nearStation: true`.',
+    '- Only include fields explicitly mentioned in the user message inside `updates`. Omit unchanged fields (never output null or empty arrays for unchanged fields).',
+    '- Hard vs soft station requirement: "within 1 km of station" or "under 800m from station" -> set `maxStationDistanceM` in meters (e.g. 1000). "Prefer near station" or "near station" -> set `nearStation: true` (soft ranking).',
     '- If user asks to reset/clear all filters -> intent="reset", updates={}, clearFields=[].',
     '- If user asks to remove one filter (e.g. "remove parking") -> intent="refine", updates={}, clearFields=["requiredAmenities"].',
     '- If user asks to book/schedule a visit -> intent="book_request", updates={}, clearFields=[].',

@@ -36,6 +36,8 @@ export async function GET(request: NextRequest) {
 
     const propertyType = sp.get('propertyType') || undefined;
     const nearStation = sp.get('nearStation') === 'true' ? true : undefined;
+    const maxDistParam = sp.get('maxStationDistanceM');
+    const maxStationDistanceM = maxDistParam ? Number(maxDistParam) : undefined;
 
     const reqAmenitiesParam = sp.getAll('amenity');
     const requiredAmenities = reqAmenitiesParam
@@ -50,6 +52,7 @@ export async function GET(request: NextRequest) {
       propertyType,
       requiredAmenities: requiredAmenities.length > 0 ? requiredAmenities : undefined,
       nearStation,
+      maxStationDistanceM,
     });
 
     if (!parsed.success) {

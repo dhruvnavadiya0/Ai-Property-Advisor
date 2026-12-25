@@ -1,16 +1,22 @@
 # HomeMatch — AI Property Advisor (Oakline Realty Demo)
 
-An AI-assisted property discovery and site-visit booking application for a fictional real-estate brokerage (**Oakline Realty**). Buyers describe requirements conversationally (area, budget, BHK, property type, amenities), retrieve verified matching listings from PostgreSQL (**1,026 fictional properties** across Mumbai, Navi Mumbai, Thane, Mulund, and Dombivli with architectural photos), compare homes side-by-side, and confirm a site visit. Brokers can manage appointments directly in the demo dashboard.
+An AI-assisted property discovery and site-visit booking application for a fictional real-estate brokerage (**Oakline Realty**). Buyers describe requirements conversationally (area, budget, BHK, property type, amenities, station distance), retrieve verified matching listings from PostgreSQL (**1,026 fictional properties** across Mumbai, Navi Mumbai, Thane, Mulund, and Dombivli), compare homes side-by-side, estimate monthly EMIs, and confirm a site visit. Brokers manage appointments directly in the demo dashboard.
 
 **No login, registration, onboarding, or role-selection screens.** Opening `/` launches directly into the buyer experience; **Broker Dashboard** (`/broker`) is accessible from the header.
 
-## Stack
+## Architecture & Logic
 
 - **Framework:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Lucide React
-- **Database:** Independent hosted Supabase PostgreSQL (`@supabase/supabase-js` server-only)
-- **Primary AI:** Google Gemini (`gemini-2.5-flash` via `@google/genai` structured outputs)
+- **Database:** Independent hosted Supabase PostgreSQL (`@supabase/supabase-js` server-only, RLS + `service_role` RPCs)
+- **Primary AI:** Google Gemini (`gemini-2.5-flash` via `@google/genai` structured JSON outputs)
 - **Optional Local AI:** Ollama (`qwen2.5:3b`) when `AI_PROVIDER=ollama`
-- **Validation & Testing:** Zod, Vitest (unit + live DB contract tests), Playwright E2E
+- **AI Preference Extraction & Merging:**
+  - AI extracts structured `updates` and `clearFields` (`search`, `refine`, `reset`, `book_request`, `clarify`, `unsupported`).
+  - Null/empty fields from model outputs never overwrite existing criteria; explicit Indian currency expressions (`lakh`, `lakhs`, `L`, `crore`, `crores`, `Cr`, `₹`) and hard station constraints (`within X km/m of station`) are also parsed deterministically in `lib/domain/preferences.ts`.
+- **Deterministic Matching & Ranking:**
+  - Hard constraints (`area`, `bhk`, `propertyType`, `budgetMinInr`, `budgetMaxInr`, `requiredAmenities`, `maxStationDistanceM`, `available = true`) run as deterministic PostgreSQL filters.
+  - Soft preferences (`nearStation`, `preferredAmenities`) rank matching rows without relaxing hard constraints.
+- **Database Schema:** `listings`, `demo_sessions`, `conversations`, `messages`, `visit_slots`, `visit_bookings`, `booking_events` (see `docs/DB_CONTRACT.md`).
 
 ## 1. Database Setup
 
@@ -77,6 +83,15 @@ npm run build
 npm run test:e2e
 ```
 
+## 5. Demo Walkthrough
+
+1. Open `/` — listings and AI advisor load immediately with no login wall.
+2. Enter `"I need a 2 BHK in Thane under 1.2 crore with parking."` -> returns exact 3 matches (`Maple Court`, `Cedar Heights`, `Oak Vista`).
+3. Follow up with `"Prefer near station, increase budget to 1.4 crore."` -> updates max budget to ₹1.4 Cr while keeping Thane, 2 BHK, and parking.
+4. Compare properties side-by-side or open a property detail page to view INR/sq.ft and illustrative EMI estimates.
+5. Click **Book Visit**, choose a future IST slot, and confirm -> shows **Booking Confirmed!** with a persisted `HM-XXXXXXXX` reference.
+6. Open **Broker Dashboard** (`/broker`) from the header to view KPIs, regional portfolio distribution, upcoming schedule, and complete/cancel actions.
+
 ## Limitations
 
-All inventory, photos, and bookings are fictional demonstration data. No real property portals, SMS/email notifications, payments, live maps, or external calendar integrations. Anonymous demo sessions are isolated per browser via an HttpOnly cookie; buyer and broker tabs in the same browser share the session.
+All inventory, photos, loan calculations, and bookings are fictional demonstration data. No real property portals, SMS/email notifications, payments, live maps, or external calendar integrations. Anonymous demo sessions are isolated per browser via an HttpOnly cookie; buyer and broker tabs in the same browser share the session.

@@ -57,6 +57,11 @@ export async function searchListingsWithCount(
     if (preferences.requiredAmenities && preferences.requiredAmenities.length > 0) {
       query = query.contains('amenities', preferences.requiredAmenities);
     }
+    if (preferences.maxStationDistanceM != null) {
+      query = query
+        .not('distance_to_station_m', 'is', null)
+        .lte('distance_to_station_m', preferences.maxStationDistanceM);
+    }
     return query;
   };
 

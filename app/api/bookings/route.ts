@@ -7,6 +7,7 @@ import {
 } from '@/lib/domain/bookings';
 import { getCurrentConversation } from '@/lib/domain/conversations';
 import { jsonError, requireSameOrigin } from '@/lib/http/api';
+import { checkRateLimit, getClientRateKey } from '@/lib/http/rate-limit';
 import {
   applySessionCookieIfNew,
   getOrCreateDemoSession,
@@ -45,6 +46,17 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const originError = requireSameOrigin(request);
   if (originError) return originError;
+
+  const limit = checkRateLimit(getClientRateKey(request, 'bookings'), 15, 60_000);
+  if (!limit.allowed) {
+    const res = jsonError(
+      429,
+      'RATE_LIMITED',
+      'Too many booking requests. Please wait a moment before trying again.'
+    );
+    res.headers.set('Retry-After', String(limit.retryAfterSec));
+    return res;
+  }
 
   try {
     const body = await request.json().catch(() => null);

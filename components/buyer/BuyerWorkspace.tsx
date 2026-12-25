@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Home, Scale } from 'lucide-react';
 import type { MessageRow } from '@/lib/db/database.types';
 import type { BookingWithDetails } from '@/lib/domain/bookings';
@@ -38,6 +38,9 @@ function buildListingsQuery(
   if (prefs.budgetMaxInr != null) sp.set('budgetMaxInr', String(prefs.budgetMaxInr));
   if (prefs.propertyType) sp.set('propertyType', prefs.propertyType);
   if (prefs.nearStation) sp.set('nearStation', 'true');
+  if (prefs.maxStationDistanceM != null) {
+    sp.set('maxStationDistanceM', String(prefs.maxStationDistanceM));
+  }
   for (const am of prefs.requiredAmenities ?? []) {
     sp.append('amenity', am);
   }
@@ -94,6 +97,7 @@ export function BuyerWorkspace({
   );
   const [comparedListings, setComparedListings] = useState<RankedListing[]>([]);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const requestSeqRef = useRef(0);
 
   // Ensure anonymous demo session cookie is initialized on first browser visit
   useEffect(() => {
@@ -111,12 +115,16 @@ export function BuyerWorkspace({
   const fetchListingsPage = async (
     prefs: Preferences,
     nextSort: SortOption,
-    page: number
+    page: number,
+    seq: number
   ) => {
     const offset = (page - 1) * PAGE_SIZE;
     const res = await fetch(buildListingsQuery(prefs, nextSort, offset, PAGE_SIZE));
+    if (seq !== requestSeqRef.current) return;
     if (res.ok) {
       const data = await res.json();
+      if (seq !== requestSeqRef.current) return;
+      if (seq !== requestSeqRef.current) return;
       setListings(data.listings ?? []);
       setTotalCount(data.count ?? 0);
       setCurrentPage(page);
@@ -124,6 +132,7 @@ export function BuyerWorkspace({
   };
 
   const handleFilterChange = async (next: Preferences) => {
+    const seq = ++requestSeqRef.current;
     setPreferences(next);
     setCurrentPage(1);
     setIsLoadingListings(true);
@@ -133,40 +142,77 @@ export function BuyerWorkspace({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ preferences: next }),
       });
+      if (seq !== requestSeqRef.current) return;
       if (res.ok) {
         const data = await res.json();
+      if (seq !== requestSeqRef.current) return;
+        if (seq !== requestSeqRef.current) return;
         setConversationId(data.conversationId);
         setPreferences(data.preferences);
         if (sortBy === 'recommended') {
           setListings(data.listings);
           setTotalCount(data.totalCount ?? data.listings.length);
         } else {
-          await fetchListingsPage(data.preferences, sortBy, 1);
+          await fetchListingsPage(data.preferences, sortBy, 1, seq);
         }
       }
     } finally {
-      setIsLoadingListings(false);
+      if (seq === requestSeqRef.current) {
+        setIsLoadingListings(false);
+      }
     }
   };
 
   const handleSortChange = async (nextSort: SortOption) => {
+    const seq = ++requestSeqRef.current;
     setSortBy(nextSort);
     setIsLoadingListings(true);
     try {
-      await fetchListingsPage(preferences, nextSort, 1);
+      await fetchListingsPage(preferences, nextSort, 1, seq);
     } finally {
-      setIsLoadingListings(false);
+      if (seq === requestSeqRef.current) {
+        setIsLoadingListings(false);
+      }
     }
   };
 
   const handlePageChange = async (nextPage: number) => {
     if (isLoadingListings || nextPage === currentPage) return;
+    const seq = ++requestSeqRef.current;
     setIsLoadingListings(true);
     try {
-      await fetchListingsPage(preferences, sortBy, nextPage);
+      await fetchListingsPage(preferences, sortBy, nextPage, seq);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
-      setIsLoadingListings(false);
+      if (seq === requestSeqRef.current) {
+        setIsLoadingListings(false);
+      }
+    }
+  };
+
+  const handleNewConversation = async () => {
+    const seq = ++requestSeqRef.current;
+    setIsLoadingListings(true);
+    setAiUnavailableMessage(null);
+    try {
+      const res = await fetch('/api/conversations/reset', { method: 'POST' });
+      if (seq !== requestSeqRef.current) return;
+      if (res.ok) {
+        const data = await res.json();
+      if (seq !== requestSeqRef.current) return;
+        if (seq !== requestSeqRef.current) return;
+        setConversationId(null);
+        setPreferences({});
+        setSortBy('recommended');
+        setCurrentPage(1);
+        setMessages([]);
+        setListings(data.listings ?? []);
+        setTotalCount(data.totalCount ?? 0);
+      }
+    } finally {
+      if (seq === requestSeqRef.current) {
+        setIsLoadingListings(false);
+      }
     }
   };
 
@@ -180,6 +226,7 @@ export function BuyerWorkspace({
   };
 
   const handleSendMessage = async (text: string) => {
+    const seq = ++requestSeqRef.current;
     setIsSendingChat(true);
     setIsLoadingListings(true);
     setAiUnavailableMessage(null);
@@ -202,6 +249,7 @@ export function BuyerWorkspace({
         body: JSON.stringify({ message: text }),
       });
       const data = await res.json();
+      if (seq !== requestSeqRef.current) return;
 
       if (res.status === 503) {
         setAiUnavailableMessage(
@@ -252,7 +300,9 @@ export function BuyerWorkspace({
       setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg.id));
     } finally {
       setIsSendingChat(false);
-      setIsLoadingListings(false);
+      if (seq === requestSeqRef.current) {
+        setIsLoadingListings(false);
+      }
     }
   };
 
@@ -281,8 +331,10 @@ export function BuyerWorkspace({
           <ChatPanel
             messages={messages}
             isSending={isSendingChat}
+            hasActiveFilters={Object.keys(preferences).length > 0}
             aiUnavailableMessage={aiUnavailableMessage}
             onSendMessage={handleSendMessage}
+            onNewConversation={handleNewConversation}
           />
         </div>
 

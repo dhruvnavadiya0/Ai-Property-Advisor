@@ -88,6 +88,13 @@ export function ManualFilters({
       onClear: () => onChange({ ...preferences, propertyType: undefined }),
     });
   }
+  if (preferences.maxStationDistanceM != null) {
+    activeChips.push({
+      key: 'maxStationDistanceM',
+      label: `Within ${preferences.maxStationDistanceM}m of station`,
+      onClear: () => onChange({ ...preferences, maxStationDistanceM: undefined }),
+    });
+  }
   if (preferences.nearStation) {
     activeChips.push({
       key: 'nearStation',

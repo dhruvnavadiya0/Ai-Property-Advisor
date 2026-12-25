@@ -1,4 +1,5 @@
 import {
+  extractDeterministicConstraints,
   normalizeAmenity,
   normalizeArea,
   SUPPORTED_AREAS,
@@ -33,41 +34,57 @@ export function getConfiguredProvider(): AiProviderName {
 }
 
 function normalizeExtractedUpdates(
-  extraction: AiExtraction
+  extraction: AiExtraction,
+  userMessage: string
 ): { updates: Partial<Preferences>; unknownArea?: string } {
   const raw = extraction.updates;
   const updates: Partial<Preferences> = {};
 
-  if (raw.area !== undefined) {
-    if (raw.area === null) {
-      updates.area = null;
-    } else {
-      const normalized = normalizeArea(raw.area);
-      if (!normalized) {
-        return { updates, unknownArea: raw.area };
-      }
-      updates.area = normalized;
+  if (raw.area != null) {
+    const normalized = normalizeArea(raw.area);
+    if (!normalized) {
+      return { updates, unknownArea: raw.area };
     }
+    updates.area = normalized;
   }
 
-  if (raw.bhk !== undefined) updates.bhk = raw.bhk;
-  if (raw.budgetMinInr !== undefined) updates.budgetMinInr = raw.budgetMinInr;
-  if (raw.budgetMaxInr !== undefined) updates.budgetMaxInr = raw.budgetMaxInr;
-  if (raw.propertyType !== undefined) updates.propertyType = raw.propertyType;
-  if (raw.nearStation !== undefined) updates.nearStation = raw.nearStation;
+  if (raw.bhk != null) updates.bhk = raw.bhk;
+  if (raw.budgetMinInr != null) updates.budgetMinInr = raw.budgetMinInr;
+  if (raw.budgetMaxInr != null) updates.budgetMaxInr = raw.budgetMaxInr;
+  if (raw.propertyType != null) updates.propertyType = raw.propertyType;
+  if (raw.nearStation != null) updates.nearStation = raw.nearStation;
+  if (raw.maxStationDistanceM != null) {
+    updates.maxStationDistanceM = raw.maxStationDistanceM;
+  }
 
-  if (raw.requiredAmenities !== undefined) {
+  if (raw.requiredAmenities && raw.requiredAmenities.length > 0) {
     const valid = raw.requiredAmenities
       .map(normalizeAmenity)
       .filter((a): a is SupportedAmenity => a !== null);
-    updates.requiredAmenities = Array.from(new Set(valid));
+    if (valid.length > 0) {
+      updates.requiredAmenities = Array.from(new Set(valid));
+    }
   }
 
-  if (raw.preferredAmenities !== undefined) {
+  if (raw.preferredAmenities && raw.preferredAmenities.length > 0) {
     const valid = raw.preferredAmenities
       .map(normalizeAmenity)
       .filter((a): a is SupportedAmenity => a !== null);
-    updates.preferredAmenities = Array.from(new Set(valid));
+    if (valid.length > 0) {
+      updates.preferredAmenities = Array.from(new Set(valid));
+    }
+  }
+
+  // Deterministic safety net for explicit Indian budget updates & hard station distance
+  const deterministic = extractDeterministicConstraints(userMessage);
+  if (deterministic.budgetMinInr != null) {
+    updates.budgetMinInr = deterministic.budgetMinInr;
+  }
+  if (deterministic.budgetMaxInr != null) {
+    updates.budgetMaxInr = deterministic.budgetMaxInr;
+  }
+  if (deterministic.maxStationDistanceM != null) {
+    updates.maxStationDistanceM = deterministic.maxStationDistanceM;
   }
 
   return { updates };
@@ -98,7 +115,10 @@ export async function extractPreferencesWithAi(params: {
       }
 
       const extraction = validated.data;
-      const { updates, unknownArea } = normalizeExtractedUpdates(extraction);
+      const { updates, unknownArea } = normalizeExtractedUpdates(
+        extraction,
+        params.userMessage
+      );
 
       if (unknownArea) {
         return {

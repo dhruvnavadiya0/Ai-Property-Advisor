@@ -122,3 +122,24 @@ export async function saveConversationTurn(params: {
 
   return data as string;
 }
+
+export async function resetCurrentConversation(sessionId: string): Promise<void> {
+  const db = getSupabaseServerClient();
+  // Clear messages and reset preferences on the conversation row rather than deleting
+  // the conversation row, because visit_bookings has a composite FK (conversation_id, session_id).
+  const { error: msgErr } = await db
+    .from('messages')
+    .delete()
+    .eq('session_id', sessionId);
+  if (msgErr) {
+    throw new Error(`Failed to clear messages: ${msgErr.message}`);
+  }
+
+  const { error: convErr } = await db
+    .from('conversations')
+    .update({ preferences: {} })
+    .eq('session_id', sessionId);
+  if (convErr) {
+    throw new Error(`Failed to reset preferences: ${convErr.message}`);
+  }
+}

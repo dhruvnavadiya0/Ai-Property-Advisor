@@ -56,6 +56,7 @@ export async function callGeminiExtraction(params: {
                 items: { type: Type.STRING },
               },
               nearStation: { type: Type.BOOLEAN, nullable: true },
+              maxStationDistanceM: { type: Type.INTEGER, nullable: true },
             },
           },
           clearFields: {

@@ -24,10 +24,25 @@ describe('Property details', () => {
     expect(compareHomes(home, [home]).median).toBeNull();
   });
 
-  it('handles zero interest, full payment and a fixed rate', () => {
-    expect(loanEstimate(120000, 20, 0, 1)).toMatchObject({monthly: 8000, interest: 0});
-    expect(loanEstimate(120000, 100, 9, 20)).toMatchObject({monthly: 0, principal: 0});
+  it('handles zero interest, full payment, clamping edge cases, and a fixed rate', () => {
+    expect(loanEstimate(120000, 20, 0, 1)).toMatchObject({
+      monthly: 8000,
+      interest: 0,
+      loanRepayment: 96000,
+    });
+    expect(loanEstimate(120000, 100, 9, 20)).toMatchObject({
+      monthly: 0,
+      principal: 0,
+      loanRepayment: 0,
+    });
     expect(Math.round(loanEstimate(7400000, 20, 8.5, 20).monthly)).toBe(51375);
+    expect(loanEstimate(-500, 150, -5, 0)).toMatchObject({
+      upfront: 0,
+      principal: 0,
+      monthly: 0,
+      interest: 0,
+      total: 0,
+    });
   });
 
   it('selects four distinct photos consistently for every type', () => {

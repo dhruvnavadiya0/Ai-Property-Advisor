@@ -48,8 +48,11 @@ export function Calculator({ price }: { price: number }) {
         <p>Estimated monthly EMI</p>
         <strong aria-live="polite">{rupees(estimate.monthly)}</strong>
         <dl>{Object.entries({
-          'Down payment': estimate.upfront, 'Loan amount': estimate.principal,
-          'Total interest': estimate.interest, 'Price + interest': estimate.total,
+          'Down payment': estimate.upfront,
+          'Loan amount': estimate.principal,
+          'Total interest': estimate.interest,
+          'Loan repayment': estimate.loanRepayment,
+          'Total cost': estimate.total,
         }).map(([key,value]) => <div key={key}><dt>{key}</dt><dd>{rupees(value)}</dd></div>)}</dl>
       </div>
     </div>

@@ -26,12 +26,29 @@ export function compareHomes(home: ListingRow, listings: ListingRow[]) {
 }
 
 export function loanEstimate(price: number, deposit: number, annualRate: number, years: number) {
-  const upfront = price * deposit / 100;
-  const principal = price - upfront;
-  const rate = annualRate / 1200;
-  const months = years * 12;
-  const monthly = rate === 0 ? principal / months
-    : principal * rate / -Math.expm1(-months * Math.log1p(rate));
+  const safePrice = Number.isFinite(price) && price > 0 ? price : 0;
+  const safeDeposit = Number.isFinite(deposit) ? Math.min(100, Math.max(0, deposit)) : 20;
+  const safeRate = Number.isFinite(annualRate) ? Math.min(40, Math.max(0, annualRate)) : 0;
+  const safeYears = Number.isFinite(years) ? Math.min(40, Math.max(1, Math.round(years))) : 1;
+
+  const upfront = (safePrice * safeDeposit) / 100;
+  const principal = Math.max(0, safePrice - upfront);
+  const rate = safeRate / 1200;
+  const months = safeYears * 12;
+  const monthly =
+    principal === 0
+      ? 0
+      : rate === 0
+        ? principal / months
+        : (principal * rate) / -Math.expm1(-months * Math.log1p(rate));
   const interest = Math.max(0, monthly * months - principal);
-  return { upfront, principal, monthly, interest, total: price + interest };
+  const loanRepayment = principal + interest;
+  return {
+    upfront,
+    principal,
+    monthly,
+    interest,
+    loanRepayment,
+    total: safePrice + interest,
+  };
 }
