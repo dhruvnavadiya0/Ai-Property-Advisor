@@ -23,51 +23,58 @@ export async function callGeminiExtraction(params: {
 
   const ai = new GoogleGenAI({ apiKey });
 
-  const response = await ai.models.generateContent({
-    model,
-    contents: buildExtractionUserPrompt(params.userMessage, params.currentPreferences),
-    config: {
-      systemInstruction: buildExtractionSystemPrompt(),
-      temperature: 0.1,
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        required: ['intent', 'updates', 'clearFields', 'clarification'],
-        properties: {
-          intent: { type: Type.STRING, enum: [...ALLOWED_INTENTS] },
-          updates: {
-            type: Type.OBJECT,
-            properties: {
-              area: { type: Type.STRING, nullable: true },
-              bhk: { type: Type.INTEGER, nullable: true },
-              budgetMinInr: { type: Type.INTEGER, nullable: true },
-              budgetMaxInr: { type: Type.INTEGER, nullable: true },
-              propertyType: {
-                type: Type.STRING,
-                enum: [...SUPPORTED_PROPERTY_TYPES],
-                nullable: true,
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    setTimeout(() => reject(new Error('Gemini request timed out after 20s.')), 20_000);
+  });
+
+  const response = await Promise.race([
+    ai.models.generateContent({
+      model,
+      contents: buildExtractionUserPrompt(params.userMessage, params.currentPreferences),
+      config: {
+        systemInstruction: buildExtractionSystemPrompt(),
+        temperature: 0.1,
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          required: ['intent', 'updates', 'clearFields', 'clarification'],
+          properties: {
+            intent: { type: Type.STRING, enum: [...ALLOWED_INTENTS] },
+            updates: {
+              type: Type.OBJECT,
+              properties: {
+                area: { type: Type.STRING, nullable: true },
+                bhk: { type: Type.INTEGER, nullable: true },
+                budgetMinInr: { type: Type.INTEGER, nullable: true },
+                budgetMaxInr: { type: Type.INTEGER, nullable: true },
+                propertyType: {
+                  type: Type.STRING,
+                  enum: [...SUPPORTED_PROPERTY_TYPES],
+                  nullable: true,
+                },
+                requiredAmenities: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                preferredAmenities: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+                nearStation: { type: Type.BOOLEAN, nullable: true },
+                maxStationDistanceM: { type: Type.INTEGER, nullable: true },
               },
-              requiredAmenities: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              preferredAmenities: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              nearStation: { type: Type.BOOLEAN, nullable: true },
-              maxStationDistanceM: { type: Type.INTEGER, nullable: true },
             },
+            clearFields: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING, enum: [...PREFERENCE_KEYS] },
+            },
+            clarification: { type: Type.STRING, nullable: true },
           },
-          clearFields: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING, enum: [...PREFERENCE_KEYS] },
-          },
-          clarification: { type: Type.STRING, nullable: true },
         },
       },
-    },
-  });
+    }),
+    timeoutPromise,
+  ]);
 
   const text = response.text;
   if (!text) {

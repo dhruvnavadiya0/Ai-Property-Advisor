@@ -124,7 +124,6 @@ export function BuyerWorkspace({
     if (res.ok) {
       const data = await res.json();
       if (seq !== requestSeqRef.current) return;
-      if (seq !== requestSeqRef.current) return;
       setListings(data.listings ?? []);
       setTotalCount(data.count ?? 0);
       setCurrentPage(page);
@@ -145,7 +144,6 @@ export function BuyerWorkspace({
       if (seq !== requestSeqRef.current) return;
       if (res.ok) {
         const data = await res.json();
-      if (seq !== requestSeqRef.current) return;
         if (seq !== requestSeqRef.current) return;
         setConversationId(data.conversationId);
         setPreferences(data.preferences);
@@ -199,7 +197,6 @@ export function BuyerWorkspace({
       if (seq !== requestSeqRef.current) return;
       if (res.ok) {
         const data = await res.json();
-      if (seq !== requestSeqRef.current) return;
         if (seq !== requestSeqRef.current) return;
         setConversationId(null);
         setPreferences({});
@@ -251,10 +248,12 @@ export function BuyerWorkspace({
       const data = await res.json();
       if (seq !== requestSeqRef.current) return;
 
-      if (res.status === 503) {
+      if (res.status === 503 || res.status === 429) {
         setAiUnavailableMessage(
           data.error?.message ??
-            'AI assistant is offline. Use the manual filters to search.'
+            (res.status === 429
+              ? 'Too many requests right now. Please wait a moment or use manual filters.'
+              : 'AI assistant is offline. Use the manual filters to search.')
         );
         setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg.id));
         return;
