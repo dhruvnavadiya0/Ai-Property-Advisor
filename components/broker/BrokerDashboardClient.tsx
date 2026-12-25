@@ -9,6 +9,8 @@ import {
   Calendar,
   CalendarCheck2,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   MapPin,
   RefreshCw,
@@ -29,6 +31,8 @@ import {
   formatIstTime,
   formatPaiseClient,
 } from '@/lib/utils/format';
+
+const INVENTORY_PAGE_SIZE = 25;
 
 interface BrokerDashboardClientProps {
   initialData: BrokerDashboardPayload;
@@ -59,10 +63,45 @@ export function BrokerDashboardClient({
   const [data, setData] = useState<BrokerDashboardPayload>(initialData);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Server-paginated Inventory Explorer state
   const [inventoryAreaFilter, setInventoryAreaFilter] = useState<string>('all');
+  const [inventoryItems, setInventoryItems] = useState<ListingRow[]>(
+    initialData.inventory.slice(0, INVENTORY_PAGE_SIZE)
+  );
+  const [inventoryTotalCount, setInventoryTotalCount] = useState<number>(
+    initialData.inventoryTotal
+  );
+  const [inventoryPage, setInventoryPage] = useState<number>(1);
+  const [loadingInventory, setLoadingInventory] = useState<boolean>(false);
+
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const fetchInventoryPage = async (area: string, page: number) => {
+    setLoadingInventory(true);
+    try {
+      const sp = new URLSearchParams({
+        area,
+        page: String(page),
+        limit: String(INVENTORY_PAGE_SIZE),
+      });
+      const res = await fetch(`/api/broker/inventory?${sp.toString()}`);
+      if (res.ok) {
+        const payload = (await res.json()) as {
+          items: ListingRow[];
+          totalCount: number;
+          page: number;
+        };
+        setInventoryItems(payload.items);
+        setInventoryTotalCount(payload.totalCount);
+        setInventoryPage(payload.page);
+      }
+    } finally {
+      setLoadingInventory(false);
+    }
+  };
 
   const refreshDashboard = async () => {
     setRefreshing(true);
@@ -72,6 +111,7 @@ export function BrokerDashboardClient({
         const next = (await res.json()) as BrokerDashboardPayload;
         setData(next);
       }
+      await fetchInventoryPage(inventoryAreaFilter, inventoryPage);
     } finally {
       setRefreshing(false);
     }
@@ -145,15 +185,24 @@ export function BrokerDashboardClient({
     (a, b) => b[1] - a[1]
   );
 
-  const filteredInventory = data.inventory.filter((item) =>
-    inventoryAreaFilter === 'all' ? true : item.area === inventoryAreaFilter
-  );
-
   const completionDenominator = data.metrics.confirmed + data.metrics.completed;
   const completionRate =
     completionDenominator > 0
       ? Math.round((data.metrics.completed / completionDenominator) * 100)
       : 0;
+
+  const inventoryTotalPages = Math.max(
+    1,
+    Math.ceil(inventoryTotalCount / INVENTORY_PAGE_SIZE)
+  );
+  const invStart =
+    inventoryTotalCount === 0
+      ? 0
+      : (inventoryPage - 1) * INVENTORY_PAGE_SIZE + 1;
+  const invEnd = Math.min(
+    inventoryTotalCount,
+    inventoryPage * INVENTORY_PAGE_SIZE
+  );
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
@@ -585,20 +634,32 @@ export function BrokerDashboardClient({
         )}
       </section>
 
-      {/* Read-only inventory overview */}
+      {/* Server-Paginated Read-Only Inventory Explorer */}
       <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-stone-900">
-            Read-Only Inventory Explorer (showing {filteredInventory.length} of{' '}
-            {data.inventoryTotal.toLocaleString('en-IN')} fictional listings)
-          </h2>
+          <div>
+            <h2 className="text-sm font-semibold text-stone-900">
+              Read-Only Inventory Explorer
+            </h2>
+            <p className="text-[11px] text-stone-500">
+              Showing {invStart}–{invEnd} of{' '}
+              {inventoryTotalCount.toLocaleString('en-IN')} listings
+            </p>
+          </div>
           <select
             aria-label="Filter inventory by region"
+            disabled={loadingInventory}
             value={inventoryAreaFilter}
-            onChange={(e) => setInventoryAreaFilter(e.target.value)}
-            className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-800 focus:border-forest-600 focus:outline-none"
+            onChange={(e) => {
+              const nextArea = e.target.value;
+              setInventoryAreaFilter(nextArea);
+              fetchInventoryPage(nextArea, 1);
+            }}
+            className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-800 focus:border-forest-600 focus:outline-none disabled:opacity-50"
           >
-            <option value="all">All regions</option>
+            <option value="all">
+              All regions ({data.inventoryTotal.toLocaleString('en-IN')})
+            </option>
             {data.regionStats.map((r) => (
               <option key={r.area} value={r.area}>
                 {r.area} ({r.total})
@@ -607,7 +668,7 @@ export function BrokerDashboardClient({
           </select>
         </div>
 
-        <div className="mt-3 max-h-72 overflow-y-auto overflow-x-auto">
+        <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-stone-200 text-stone-500">
@@ -619,39 +680,93 @@ export function BrokerDashboardClient({
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
-              {filteredInventory.map((item: ListingRow) => (
-                <tr key={item.id}>
-                  <td className="py-2 pr-4 font-medium text-stone-900">
-                    <Link
-                      href={`/properties/${item.id}`}
-                      className="hover:text-forest-700 hover:underline"
-                    >
-                      {item.title}
-                    </Link>
-                  </td>
-                  <td className="py-2 pr-4 text-stone-600">{item.area}</td>
-                  <td className="py-2 pr-4 text-stone-600">
-                    {item.bhk} BHK • {item.carpet_sqft} sq.ft
-                  </td>
-                  <td className="py-2 pr-4 font-medium text-stone-800">
-                    {formatPaiseClient(item.price_paise)}
-                  </td>
-                  <td className="py-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                        item.available
-                          ? 'bg-forest-50 text-forest-800'
-                          : 'bg-stone-100 text-stone-500'
-                      }`}
-                    >
-                      {item.available ? 'Available' : 'Unavailable'}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {loadingInventory
+                ? Array.from({ length: 8 }).map((_, idx) => (
+                    <tr key={`skel-${idx}`} className="animate-pulse">
+                      <td className="py-2.5 pr-4">
+                        <div className="h-3.5 w-36 rounded bg-stone-200" />
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <div className="h-3.5 w-20 rounded bg-stone-100" />
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <div className="h-3.5 w-24 rounded bg-stone-100" />
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <div className="h-3.5 w-16 rounded bg-stone-200" />
+                      </td>
+                      <td className="py-2.5">
+                        <div className="h-4 w-16 rounded-full bg-stone-100" />
+                      </td>
+                    </tr>
+                  ))
+                : inventoryItems.map((item: ListingRow) => (
+                    <tr key={item.id}>
+                      <td className="py-2 pr-4 font-medium text-stone-900">
+                        <Link
+                          href={`/properties/${item.id}`}
+                          className="hover:text-forest-700 hover:underline"
+                        >
+                          {item.title}
+                        </Link>
+                      </td>
+                      <td className="py-2 pr-4 text-stone-600">{item.area}</td>
+                      <td className="py-2 pr-4 text-stone-600">
+                        {item.bhk} BHK • {item.carpet_sqft} sq.ft
+                      </td>
+                      <td className="py-2 pr-4 font-medium text-stone-800">
+                        {formatPaiseClient(item.price_paise)}
+                      </td>
+                      <td className="py-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                            item.available
+                              ? 'bg-forest-50 text-forest-800'
+                              : 'bg-stone-100 text-stone-500'
+                          }`}
+                        >
+                          {item.available ? 'Available' : 'Unavailable'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
             </tbody>
           </table>
         </div>
+
+        {inventoryTotalPages > 1 && (
+          <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3">
+            <span className="text-xs text-stone-500">
+              Page {inventoryPage} of {inventoryTotalPages}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={inventoryPage <= 1 || loadingInventory}
+                onClick={() =>
+                  fetchInventoryPage(inventoryAreaFilter, inventoryPage - 1)
+                }
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>Prev</span>
+              </button>
+              <button
+                type="button"
+                disabled={
+                  inventoryPage >= inventoryTotalPages || loadingInventory
+                }
+                onClick={() =>
+                  fetchInventoryPage(inventoryAreaFilter, inventoryPage + 1)
+                }
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+              >
+                <span>Next</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

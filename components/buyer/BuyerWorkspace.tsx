@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Home, Scale } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Home, Scale } from 'lucide-react';
 import type { MessageRow } from '@/lib/db/database.types';
 import type { BookingWithDetails } from '@/lib/domain/bookings';
 import type { Preferences } from '@/lib/domain/preferences';
@@ -12,6 +12,9 @@ import { ChatPanel } from '@/components/chat/ChatPanel';
 import { CompareModal } from '@/components/properties/CompareModal';
 import { ManualFilters } from '@/components/properties/ManualFilters';
 import { PropertyCard } from '@/components/properties/PropertyCard';
+import { PropertyCardSkeleton } from '@/components/properties/PropertyCardSkeleton';
+
+const PAGE_SIZE = 30;
 
 interface BuyerWorkspaceProps {
   initialConversationId: string | null;
@@ -26,7 +29,7 @@ function buildListingsQuery(
   prefs: Preferences,
   sortBy: SortOption,
   offset: number,
-  limit = 30
+  limit = PAGE_SIZE
 ): string {
   const sp = new URLSearchParams();
   if (prefs.area) sp.set('area', prefs.area);
@@ -44,6 +47,22 @@ function buildListingsQuery(
   return `/api/listings?${sp.toString()}`;
 }
 
+function getPageNumbers(current: number, total: number): (number | 'ellipsis')[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: (number | 'ellipsis')[] = [1];
+  if (current > 3) pages.push('ellipsis');
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  for (let p = start; p <= end; p += 1) {
+    pages.push(p);
+  }
+  if (current < total - 2) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
+}
+
 export function BuyerWorkspace({
   initialConversationId,
   initialPreferences,
@@ -58,6 +77,7 @@ export function BuyerWorkspace({
   const [preferences, setPreferences] =
     useState<Preferences>(initialPreferences);
   const [sortBy, setSortBy] = useState<SortOption>('recommended');
+  const [currentPage, setCurrentPage] = useState<number>(1);
   const [messages, setMessages] = useState<MessageRow[]>(initialMessages);
   const [listings, setListings] = useState<RankedListing[]>(initialListings);
   const [totalCount, setTotalCount] = useState<number>(initialTotalCount);
@@ -65,8 +85,7 @@ export function BuyerWorkspace({
     useState<BookingWithDetails[]>(initialBookings);
 
   const [isSendingChat, setIsSendingChat] = useState(false);
-  const [isUpdatingFilters, setIsUpdatingFilters] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isLoadingListings, setIsLoadingListings] = useState(false);
   const [aiUnavailableMessage, setAiUnavailableMessage] = useState<
     string | null
   >(null);
@@ -89,18 +108,25 @@ export function BuyerWorkspace({
     }
   }, []);
 
-  const fetchSortedListings = async (prefs: Preferences, nextSort: SortOption) => {
-    const res = await fetch(buildListingsQuery(prefs, nextSort, 0, 30));
+  const fetchListingsPage = async (
+    prefs: Preferences,
+    nextSort: SortOption,
+    page: number
+  ) => {
+    const offset = (page - 1) * PAGE_SIZE;
+    const res = await fetch(buildListingsQuery(prefs, nextSort, offset, PAGE_SIZE));
     if (res.ok) {
       const data = await res.json();
       setListings(data.listings ?? []);
       setTotalCount(data.count ?? 0);
+      setCurrentPage(page);
     }
   };
 
   const handleFilterChange = async (next: Preferences) => {
     setPreferences(next);
-    setIsUpdatingFilters(true);
+    setCurrentPage(1);
+    setIsLoadingListings(true);
     try {
       const res = await fetch('/api/preferences', {
         method: 'PUT',
@@ -115,41 +141,32 @@ export function BuyerWorkspace({
           setListings(data.listings);
           setTotalCount(data.totalCount ?? data.listings.length);
         } else {
-          await fetchSortedListings(data.preferences, sortBy);
+          await fetchListingsPage(data.preferences, sortBy, 1);
         }
       }
     } finally {
-      setIsUpdatingFilters(false);
+      setIsLoadingListings(false);
     }
   };
 
   const handleSortChange = async (nextSort: SortOption) => {
     setSortBy(nextSort);
-    setIsUpdatingFilters(true);
+    setIsLoadingListings(true);
     try {
-      await fetchSortedListings(preferences, nextSort);
+      await fetchListingsPage(preferences, nextSort, 1);
     } finally {
-      setIsUpdatingFilters(false);
+      setIsLoadingListings(false);
     }
   };
 
-  const handleLoadMore = async () => {
-    if (isLoadingMore || listings.length >= totalCount) return;
-    setIsLoadingMore(true);
+  const handlePageChange = async (nextPage: number) => {
+    if (isLoadingListings || nextPage === currentPage) return;
+    setIsLoadingListings(true);
     try {
-      const res = await fetch(
-        buildListingsQuery(preferences, sortBy, listings.length, 30)
-      );
-      if (res.ok) {
-        const data = await res.json();
-        const nextBatch = (data.listings ?? []) as RankedListing[];
-        setListings((prev) => {
-          const seen = new Set(prev.map((l) => l.id));
-          return [...prev, ...nextBatch.filter((l) => !seen.has(l.id))];
-        });
-      }
+      await fetchListingsPage(preferences, sortBy, nextPage);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
-      setIsLoadingMore(false);
+      setIsLoadingListings(false);
     }
   };
 
@@ -164,6 +181,7 @@ export function BuyerWorkspace({
 
   const handleSendMessage = async (text: string) => {
     setIsSendingChat(true);
+    setIsLoadingListings(true);
     setAiUnavailableMessage(null);
 
     const optimisticUserMsg: MessageRow = {
@@ -214,6 +232,7 @@ export function BuyerWorkspace({
       setPreferences(data.preferences);
       setListings(data.listings);
       setTotalCount(data.totalCount ?? data.listings.length);
+      setCurrentPage(1);
       setMessages((prev) => [
         ...prev,
         {
@@ -233,8 +252,13 @@ export function BuyerWorkspace({
       setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg.id));
     } finally {
       setIsSendingChat(false);
+      setIsLoadingListings(false);
     }
   };
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const startItem = totalCount === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
+  const endItem = Math.min(totalCount, currentPage * PAGE_SIZE);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
@@ -246,8 +270,8 @@ export function BuyerWorkspace({
         </span>
         <span className="font-medium text-forest-800">
           {totalCount} matching {totalCount === 1 ? 'home' : 'homes'}
-          {totalCount > listings.length
-            ? ` (showing ${listings.length})`
+          {totalCount > PAGE_SIZE
+            ? ` (showing ${startItem}–${endItem} • Page ${currentPage} of ${totalPages})`
             : ''}
         </span>
       </div>
@@ -269,10 +293,19 @@ export function BuyerWorkspace({
             onChange={handleFilterChange}
             onSortChange={handleSortChange}
             onReset={() => handleFilterChange({})}
-            disabled={isUpdatingFilters}
+            disabled={isLoadingListings}
           />
 
-          {listings.length === 0 ? (
+          {isLoadingListings ? (
+            <div
+              aria-label="Loading properties"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+            >
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <PropertyCardSkeleton key={idx} />
+              ))}
+            </div>
+          ) : listings.length === 0 ? (
             <div className="rounded-xl border border-dashed border-stone-300 bg-white p-10 text-center">
               <Home className="mx-auto h-8 w-8 text-stone-400" />
               <h3 className="mt-3 text-sm font-semibold text-stone-900">
@@ -304,19 +337,64 @@ export function BuyerWorkspace({
                 ))}
               </div>
 
-              {listings.length < totalCount && (
-                <div className="flex justify-center pt-1">
-                  <button
-                    type="button"
-                    disabled={isLoadingMore}
-                    onClick={handleLoadMore}
-                    className="rounded-lg border border-stone-200 bg-white px-5 py-2.5 text-xs font-semibold text-stone-700 shadow-sm transition hover:bg-stone-50 disabled:opacity-50"
-                  >
-                    {isLoadingMore
-                      ? 'Loading more…'
-                      : `Load 30 more (${totalCount - listings.length} remaining)`}
-                  </button>
-                </div>
+              {totalPages > 1 && (
+                <nav
+                  aria-label="Property pages"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm"
+                >
+                  <span className="text-xs text-stone-600">
+                    Showing <strong className="text-stone-900">{startItem}–{endItem}</strong> of{' '}
+                    <strong className="text-stone-900">{totalCount}</strong> properties
+                  </span>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={currentPage <= 1 || isLoadingListings}
+                      onClick={() => handlePageChange(currentPage - 1)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      <span>Prev</span>
+                    </button>
+
+                    {getPageNumbers(currentPage, totalPages).map((item, idx) =>
+                      item === 'ellipsis' ? (
+                        <span
+                          key={`el-${idx}`}
+                          className="px-1.5 text-xs text-stone-400"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={item}
+                          type="button"
+                          disabled={isLoadingListings}
+                          onClick={() => handlePageChange(item)}
+                          aria-current={item === currentPage ? 'page' : undefined}
+                          className={`min-w-[30px] rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                            item === currentPage
+                              ? 'bg-forest-700 text-white'
+                              : 'border border-stone-200 text-stone-700 hover:bg-stone-50'
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      )
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={currentPage >= totalPages || isLoadingListings}
+                      onClick={() => handlePageChange(currentPage + 1)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </nav>
               )}
             </>
           )}
