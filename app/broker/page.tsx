@@ -12,7 +12,7 @@ export default async function BrokerPage() {
   const initialData = session
     ? await getBrokerDashboardData(session.sessionId)
     : await (async () => {
-        const overview = await getInventoryOverview(50);
+        const overview = await getInventoryOverview(25);
         return {
           metrics: {
             total: 0,

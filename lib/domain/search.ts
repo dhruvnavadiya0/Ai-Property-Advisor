@@ -214,16 +214,28 @@ export interface InventoryOverview {
   regionStats: RegionStat[];
 }
 
-export async function getInventoryOverview(limit = 50): Promise<InventoryOverview> {
+const INVENTORY_REGIONS = [
+  'Mumbai',
+  'Navi Mumbai',
+  'Thane',
+  'Mulund',
+  'Dombivli',
+] as const;
+
+export async function getInventoryOverview(perRegionLimit = 25): Promise<InventoryOverview> {
   const db = getSupabaseServerClient();
 
-  const [sampleRes, statsPage1] = await Promise.all([
-    db
-      .from('listings')
-      .select('*')
-      .order('area', { ascending: true })
-      .order('price_paise', { ascending: true })
-      .limit(limit),
+  const [regionResults, statsPage1] = await Promise.all([
+    Promise.all(
+      INVENTORY_REGIONS.map((area) =>
+        db
+          .from('listings')
+          .select('*')
+          .eq('area', area)
+          .order('price_paise', { ascending: true })
+          .limit(perRegionLimit)
+      )
+    ),
     db
       .from('listings')
       .select('area, available, price_paise', { count: 'exact' })
@@ -231,12 +243,15 @@ export async function getInventoryOverview(limit = 50): Promise<InventoryOvervie
       .range(0, 999),
   ]);
 
-  if (sampleRes.error) {
-    throw new Error(`Failed to load inventory: ${sampleRes.error.message}`);
+  const failedRegion = regionResults.find((r) => r.error);
+  if (failedRegion?.error) {
+    throw new Error(`Failed to load inventory: ${failedRegion.error.message}`);
   }
   if (statsPage1.error) {
     throw new Error(`Failed to load inventory stats: ${statsPage1.error.message}`);
   }
+
+  const items = regionResults.flatMap((r) => (r.data ?? []) as ListingRow[]);
 
   let statRows = (statsPage1.data ?? []) as Array<{
     area: string;
@@ -287,7 +302,7 @@ export async function getInventoryOverview(limit = 50): Promise<InventoryOvervie
     .sort((a, b) => b.total - a.total);
 
   return {
-    items: (sampleRes.data ?? []) as ListingRow[],
+    items,
     totalCount,
     availableCount,
     regionStats,

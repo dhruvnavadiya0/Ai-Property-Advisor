@@ -24,7 +24,7 @@ export async function getBrokerDashboardData(
 ): Promise<BrokerDashboardPayload> {
   const [bookings, overview] = await Promise.all([
     getBookingsForSession(sessionId),
-    getInventoryOverview(50),
+    getInventoryOverview(25),
   ]);
 
   const nowMs = Date.now();
