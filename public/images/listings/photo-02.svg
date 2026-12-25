@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" width="480" height="280">
+  <defs>
+    <linearGradient id="sky-2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E5EFE8"/>
+      <stop offset="100%" stop-color="#F7F5EE"/>
+    </linearGradient>
+    <linearGradient id="ground-2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2D6A4F" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#2D6A4F" stop-opacity="0.28"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="280" fill="url(#sky-2)"/>
+  <circle cx="70" cy="68" r="24" fill="#FFFFFF" opacity="0.72"/>
+  <path d="M0 218 Q120 198 240 214 T480 206 L480 280 L0 280 Z" fill="url(#ground-2)"/>
+  <!-- Secondary Wing -->
+  <rect x="285" y="96" width="110" height="130" rx="4" fill="#EAE6DF"/>
+  <rect x="285" y="96" width="110" height="10" rx="2" fill="#2D6A4F" opacity="0.75"/>
+  <!-- Main Tower -->
+  <rect x="110" y="52" width="175" height="174" rx="5" fill="#FAF8F4" stroke="#2D6A4F" stroke-opacity="0.15" stroke-width="1.5"/>
+  <rect x="110" y="52" width="175" height="14" rx="3" fill="#2D6A4F"/>
+  <rect x="126" y="76" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="162" y="76" width="24" height="18" rx="2" fill="#D4A373" opacity="0.68"/>
+  <rect x="198" y="76" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="234" y="76" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="126" y="106" width="24" height="18" rx="2" fill="#D4A373" opacity="0.68"/>
+  <rect x="162" y="106" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="198" y="106" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="234" y="106" width="24" height="18" rx="2" fill="#D4A373" opacity="0.68"/>
+  <rect x="126" y="136" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="162" y="136" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="198" y="136" width="24" height="18" rx="2" fill="#D4A373" opacity="0.68"/>
+  <rect x="234" y="136" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="126" y="166" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="162" y="166" width="24" height="18" rx="2" fill="#D4A373" opacity="0.68"/>
+  <rect x="198" y="166" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="234" y="166" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="126" y="196" width="24" height="18" rx="2" fill="#D4A373" opacity="0.68"/>
+  <rect x="162" y="196" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="198" y="196" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="234" y="196" width="24" height="18" rx="2" fill="#D4A373" opacity="0.68"/>
+  <rect x="126" y="226" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="162" y="226" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <rect x="198" y="226" width="24" height="18" rx="2" fill="#D4A373" opacity="0.68"/>
+  <rect x="234" y="226" width="24" height="18" rx="2" fill="#4A7C59" opacity="0.45"/>
+  <!-- Entrance Canopy -->
+  <rect x="168" y="198" width="60" height="28" rx="2" fill="#2D6A4F" opacity="0.85"/>
+  <rect x="155" y="194" width="86" height="6" rx="2" fill="#D4A373" opacity="0.85"/>
+  
+  <circle cx="72" cy="202" r="22" fill="#2D6A4F" opacity="0.45"/><circle cx="94" cy="208" r="16" fill="#4A7C59" opacity="0.45"/>
+  <circle cx="418" cy="204" r="20" fill="#2D6A4F" opacity="0.4"/>
+</svg>

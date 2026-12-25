@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('HomeMatch E2E — No-Login Buyer & Broker Flow', () => {
+  test('direct main page load, deterministic filtering, booking, broker persistence, and session isolation', async ({
+    browser,
+  }) => {
+    const contextA = await browser.newContext();
+    const page = await contextA.newPage();
+
+    // 1. Opens directly at / without any login, signup, or onboarding screen
+    await page.goto('/');
+    await expect(page.getByText('HomeMatch')).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Broker Dashboard', exact: true })
+    ).toBeVisible();
+    await expect(page.locator('article').first()).toBeVisible();
+
+    // 2. Filter Thane, 2 BHK, Up to ₹1.2 Cr, Parking -> exact 3 matches
+    await page.getByLabel('Filter by area').selectOption('Thane');
+    await page.getByLabel('Filter by BHK').selectOption('2');
+    await page.getByLabel('Filter by max budget').selectOption('12000000');
+    await page.getByRole('button', { name: 'Parking', exact: true }).click();
+
+    await expect(page.getByText('3 matching homes')).toBeVisible();
+    await expect(page.locator('article').first()).toBeVisible();
+    await expect(page.getByText('Cedar Heights')).toBeVisible();
+    await expect(page.getByText('Oak Vista')).toBeVisible();
+
+    // 3. Book a site visit on Maple Court
+    const mapleCard = page.locator('article', { hasText: 'Maple Court' });
+    await mapleCard.getByRole('button', { name: 'Book Visit' }).click();
+
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('button', { name: 'Confirm Site Visit' }).click();
+
+    await expect(page.getByText('Site Visit Confirmed')).toBeVisible();
+    const refText = await page
+      .locator('dd', { hasText: /^HM-[A-Z0-9]{8}$/ })
+      .textContent();
+    expect(refText).toMatch(/^HM-[A-Z0-9]{8}$/);
+
+    // 4. Open Broker Dashboard in same browser -> same reservation appears
+    await page.getByRole('link', { name: 'Open Broker Dashboard' }).click();
+    await expect(page).toHaveURL(/\/broker$/, { timeout: 15_000 });
+    await expect(page.getByText(refText!)).toBeVisible();
+    await expect(page.getByText('Maple Court').first()).toBeVisible();
+
+    // 5. Reload /broker and verify persistence
+    await page.reload();
+    await expect(page.getByText(refText!)).toBeVisible();
+
+    // 6. Cancel appointment in broker dashboard and verify status persists
+    const row = page.locator('tr', { hasText: refText! });
+    await row.getByRole('button', { name: 'Cancel' }).click();
+    await expect(row.getByText('cancelled')).toBeVisible();
+
+    // 7. Separate browser context has isolated demo session (does not see Session A's booking)
+    const contextB = await browser.newContext();
+    const pageB = await contextB.newPage();
+    await pageB.goto('/broker');
+    await expect(pageB.getByText(refText!)).toHaveCount(0);
+
+    await contextA.close();
+    await contextB.close();
+  });
+});
